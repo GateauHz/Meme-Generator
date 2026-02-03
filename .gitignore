@@ -6,6 +6,9 @@ Thumbs.db
 .vscode/
 .idea/
 
+# Cursor commands (generated)
+.cursor/commands/
+
 # Temporary files
 *.tmp
 *.log

@@ -1,6 +1,6 @@
 /* eslint-disable no-use-before-define */
 
-/** @typedef {{id:string,text:string,x:number,y:number,fontSize:number,align:'left'|'center'|'right',fillColor:string,strokeColor:string,rotation:number}} TextBox */
+/** @typedef {{id:string,text:string,x:number,y:number,fontSize:number,align:'left'|'center'|'right',fillColor:string,strokeColor:string,rotation:number,boxWidth:number}} TextBox */
 
 const state = {
   uploadedImage: /** @type {HTMLImageElement|null} */ (null),
@@ -18,6 +18,15 @@ const state = {
     startY: 0,
     startTextX: 0,
     startTextY: 0,
+  },
+  resize: {
+    active: false,
+    textId: /** @type {string|null} */ (null),
+    pointerId: /** @type {number|null} */ (null),
+    corner: /** @type {'tl'|'tr'|'bl'|'br'|null} */ (null),
+    startX: 0,
+    startY: 0,
+    startRect: /** @type {{x:number,y:number,w:number,h:number}|null} */ (null),
   },
 };
 
@@ -210,10 +219,12 @@ function renderTextList() {
     row1.appendChild(label);
     row1.appendChild(actions);
 
-    const textInput = document.createElement("input");
+    const textInput = document.createElement("textarea");
     textInput.className = "input";
     textInput.value = box.text;
     textInput.placeholder = "Enter text…";
+    textInput.rows = 2;
+    textInput.spellcheck = false;
     textInput.addEventListener("focus", () => {
       state.activeTextId = box.id;
       renderActiveBadge();
@@ -350,7 +361,65 @@ function createTextBox(text) {
     fillColor: "#ffffff",
     strokeColor: "#000000",
     rotation: 0,
+    boxWidth: Math.max(140, Math.floor(w * 0.6)),
   };
+}
+
+function computeWrapWidth(canvasWidth, box) {
+  // Respect user-resized box width, but keep it within the canvas.
+  const margin = Math.floor(canvasWidth * 0.04);
+  const maxWithinCanvas = Math.max(120, canvasWidth - margin * 2);
+  const minW = 120;
+  return Math.max(minW, Math.min(maxWithinCanvas, Math.floor(box.boxWidth || maxWithinCanvas)));
+}
+
+function wrapTextLines(ctx, rawText, maxWidth) {
+  const text = String(rawText || "");
+  const paragraphs = text.split(/\r?\n/);
+  /** @type {string[]} */
+  const lines = [];
+
+  for (const paragraph of paragraphs) {
+    // Preserve empty lines
+    if (!paragraph.trim()) {
+      lines.push("");
+      continue;
+    }
+
+    const words = paragraph.trim().split(/\s+/);
+    let current = "";
+
+    for (const word of words) {
+      const next = current ? `${current} ${word}` : word;
+      if (ctx.measureText(next).width <= maxWidth) {
+        current = next;
+        continue;
+      }
+
+      if (current) lines.push(current);
+
+      // If a single word is too long, break it by characters.
+      if (ctx.measureText(word).width > maxWidth) {
+        let chunk = "";
+        for (const ch of word) {
+          const candidate = chunk + ch;
+          if (ctx.measureText(candidate).width <= maxWidth) {
+            chunk = candidate;
+          } else {
+            if (chunk) lines.push(chunk);
+            chunk = ch;
+          }
+        }
+        current = chunk;
+      } else {
+        current = word;
+      }
+    }
+
+    if (current) lines.push(current);
+  }
+
+  return lines.length ? lines : [""];
 }
 
 function render() {
@@ -392,10 +461,47 @@ function render() {
   if (active) {
     const rect = getTextRect(ctx, active);
     ctx.save();
-    ctx.strokeStyle = "rgba(138,255,193,0.55)";
+    // Outline
+    ctx.strokeStyle = "rgba(138,255,193,0.65)";
     ctx.lineWidth = 2;
     ctx.setLineDash([6, 4]);
     ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
+    ctx.setLineDash([]);
+
+    // Resize handles (4 corners)
+    const r = 6;
+    const corners = [
+      { x: rect.x, y: rect.y },
+      { x: rect.x + rect.w, y: rect.y },
+      { x: rect.x, y: rect.y + rect.h },
+      { x: rect.x + rect.w, y: rect.y + rect.h },
+    ];
+    ctx.fillStyle = "rgba(15, 22, 32, 0.9)";
+    ctx.strokeStyle = "rgba(138,255,193,0.85)";
+    ctx.lineWidth = 2;
+    for (const c of corners) {
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Delete button (X) at top-right
+    const del = getDeleteRect(rect);
+    ctx.fillStyle = "rgba(15, 22, 32, 0.9)";
+    ctx.strokeStyle = "rgba(255,106,106,0.85)";
+    ctx.lineWidth = 2;
+    pathRoundRect(ctx, del.x, del.y, del.w, del.h, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255, 180, 180, 0.95)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(del.x + 5, del.y + 5);
+    ctx.lineTo(del.x + del.w - 5, del.y + del.h - 5);
+    ctx.moveTo(del.x + del.w - 5, del.y + 5);
+    ctx.lineTo(del.x + 5, del.y + del.h - 5);
+    ctx.stroke();
     ctx.restore();
   }
 }
@@ -420,9 +526,53 @@ function drawOutlinedText(ctx, box) {
   ctx.strokeStyle = box.strokeColor;
   ctx.fillStyle = box.fillColor;
 
-  ctx.strokeText(text, 0, 0);
-  ctx.fillText(text, 0, 0);
+  const maxWidth = computeWrapWidth(ctx.canvas.width, box);
+  const lines = wrapTextLines(ctx, text, maxWidth);
+  const lineHeight = Math.max(12, Math.floor(box.fontSize * 1.15));
+
+  for (let i = 0; i < lines.length; i++) {
+    const y = i * lineHeight;
+    ctx.strokeText(lines[i], 0, y);
+    ctx.fillText(lines[i], 0, y);
+  }
   ctx.restore();
+}
+
+function pathRoundRect(ctx, x, y, w, h, r) {
+  const rr = Math.max(0, Math.min(r, Math.min(w, h) / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+
+function getDeleteRect(rect) {
+  const size = 18;
+  return {
+    x: rect.x + rect.w - size - 2,
+    y: rect.y + 2,
+    w: size,
+    h: size,
+  };
+}
+
+function hitCornerHandle(px, py, rect) {
+  const r = 10; // hit radius
+  const corners = [
+    { id: "tl", x: rect.x, y: rect.y },
+    { id: "tr", x: rect.x + rect.w, y: rect.y },
+    { id: "bl", x: rect.x, y: rect.y + rect.h },
+    { id: "br", x: rect.x + rect.w, y: rect.y + rect.h },
+  ];
+  for (const c of corners) {
+    const dx = px - c.x;
+    const dy = py - c.y;
+    if (dx * dx + dy * dy <= r * r) return /** @type {'tl'|'tr'|'bl'|'br'} */ (c.id);
+  }
+  return null;
 }
 
 function onPointerDown(e) {
@@ -451,6 +601,29 @@ function onPointerDown(e) {
   const hit = state.textBoxes.find((t) => t.id === hitId);
   if (!hit) return;
 
+  const rect = getTextRect(ctx, hit);
+  const del = getDeleteRect(rect);
+  if (pointInRect(x, y, del)) {
+    state.textBoxes = state.textBoxes.filter((t) => t.id !== hitId);
+    if (state.activeTextId === hitId) state.activeTextId = null;
+    syncUI();
+    render();
+    return;
+  }
+
+  const corner = hitCornerHandle(x, y, rect);
+  if (corner) {
+    state.resize.active = true;
+    state.resize.textId = hitId;
+    state.resize.pointerId = e.pointerId;
+    state.resize.corner = corner;
+    state.resize.startX = x;
+    state.resize.startY = y;
+    state.resize.startRect = rect;
+    state.canvas.setPointerCapture(e.pointerId);
+    return;
+  }
+
   state.drag.active = true;
   state.drag.textId = hitId;
   state.drag.pointerId = e.pointerId;
@@ -463,7 +636,52 @@ function onPointerDown(e) {
 }
 
 function onPointerMove(e) {
-  if (!state.drag.active || !state.canvas) return;
+  if (!state.canvas) return;
+
+  if (state.resize.active) {
+    if (state.resize.pointerId !== e.pointerId) return;
+    const ctx = state.ctx;
+    if (!ctx) return;
+    const box = state.textBoxes.find((t) => t.id === state.resize.textId);
+    const startRect = state.resize.startRect;
+    const corner = state.resize.corner;
+    if (!box || !startRect || !corner) return;
+
+    const { x, y } = canvasPointFromEvent(e, state.canvas);
+
+    let left = startRect.x;
+    let right = startRect.x + startRect.w;
+
+    if (corner === "tl" || corner === "bl") left = x;
+    else right = x;
+
+    // Clamp within canvas
+    left = Math.max(0, Math.min(left, state.canvas.width));
+    right = Math.max(0, Math.min(right, state.canvas.width));
+
+    let newW = Math.max(120, Math.abs(right - left));
+    const margin = Math.floor(state.canvas.width * 0.04);
+    const maxW = Math.max(120, state.canvas.width - margin * 2);
+    newW = Math.min(newW, maxW);
+
+    // Keep orientation by ensuring left <= right
+    if (left > right) {
+      const tmp = left;
+      left = right;
+      right = tmp;
+    }
+
+    // Update anchor point based on alignment
+    if (box.align === "center") box.x = Math.round(left + newW / 2);
+    else if (box.align === "right") box.x = Math.round(left + newW);
+    else box.x = Math.round(left);
+
+    box.boxWidth = Math.round(newW);
+    render();
+    return;
+  }
+
+  if (!state.drag.active) return;
   if (state.drag.pointerId !== e.pointerId) return;
 
   const text = state.textBoxes.find((t) => t.id === state.drag.textId);
@@ -480,10 +698,19 @@ function onPointerMove(e) {
 
 function onPointerUpOrCancel(e) {
   if (!state.canvas) return;
-  if (state.drag.pointerId !== e.pointerId) return;
-  state.drag.active = false;
-  state.drag.textId = null;
-  state.drag.pointerId = null;
+  if (state.resize.pointerId === e.pointerId) {
+    state.resize.active = false;
+    state.resize.textId = null;
+    state.resize.pointerId = null;
+    state.resize.corner = null;
+    state.resize.startRect = null;
+    return;
+  }
+  if (state.drag.pointerId === e.pointerId) {
+    state.drag.active = false;
+    state.drag.textId = null;
+    state.drag.pointerId = null;
+  }
 }
 
 function canvasPointFromEvent(e, canvas) {
@@ -504,9 +731,11 @@ function getTextRect(ctx, box) {
   ctx.textAlign = box.align;
   ctx.textBaseline = "top";
 
-  const metrics = ctx.measureText(text || " ");
-  const w = Math.max(10, metrics.width);
-  const h = Math.max(12, Math.floor(box.fontSize * 1.15));
+  const maxWidth = computeWrapWidth(ctx.canvas.width, box);
+  const lines = wrapTextLines(ctx, text || " ", maxWidth);
+  const w = Math.max(10, maxWidth);
+  const lineHeight = Math.max(12, Math.floor(box.fontSize * 1.15));
+  const h = Math.max(12, lineHeight * Math.max(1, lines.length));
   const pad = Math.max(6, Math.floor(box.fontSize * 0.15));
 
   let x = box.x;
