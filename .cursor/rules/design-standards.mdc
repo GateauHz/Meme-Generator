@@ -1,0 +1,42 @@
+---
+description: Design and color standards for the project
+alwaysApply: true
+---
+
+# Design Standards
+
+## Color Usage
+
+**Primary Color Restriction:**
+- ❌ **DO NOT** use purple as the primary color
+- ✅ Use blue (#6aa8ff), teal (#8affc1), or other colors from the existing palette
+
+### Current Color Palette
+
+The project uses these approved colors:
+
+```css
+--accent: #6aa8ff;      /* Blue - primary accent */
+--accent2: #8affc1;     /* Teal/Green - secondary accent */
+--danger: #ff6a6a;      /* Red - for warnings/errors */
+--text: #e8eef6;        /* Light text */
+--muted: #9bb0c7;       /* Muted text */
+```
+
+### Examples
+
+```css
+/* ❌ BAD - Using purple */
+.button {
+  background: #8b5cf6;  /* Purple - NOT ALLOWED */
+}
+
+/* ✅ GOOD - Using approved colors */
+.button {
+  background: #6aa8ff;  /* Blue accent */
+}
+
+.button--secondary {
+  background: #8affc1;  /* Teal accent */
+}
+```

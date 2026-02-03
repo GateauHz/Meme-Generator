@@ -1,0 +1,149 @@
+---
+description: Minimalist material design principles and standards
+alwaysApply: true
+---
+
+# Minimalist Material Design
+
+Apply clean, minimal material design principles to all UI components.
+
+## Core Principles
+
+1. **Simplicity First**: Remove unnecessary elements, keep interfaces clean
+2. **Material Surfaces**: Use subtle elevation and shadows for depth
+3. **Purposeful Motion**: Smooth, meaningful transitions
+4. **Consistent Spacing**: Use 8px grid system (4px, 8px, 16px, 24px, 32px)
+
+## Elevation & Shadows
+
+Use subtle box-shadows for depth hierarchy:
+
+```css
+/* ❌ BAD - Heavy, non-material shadows */
+.card {
+  box-shadow: 0 10px 50px rgba(0,0,0,0.8);
+  border: 3px solid #ccc;
+}
+
+/* ✅ GOOD - Subtle material elevation */
+.card {
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.card--elevated {
+  box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+}
+```
+
+## Spacing System
+
+Use consistent 8px grid spacing:
+
+```css
+/* ❌ BAD - Random spacing values */
+.container {
+  padding: 13px 19px;
+  margin-bottom: 27px;
+}
+
+/* ✅ GOOD - 8px grid system */
+.container {
+  padding: 16px 24px;
+  margin-bottom: 32px;
+  gap: 16px;
+}
+```
+
+## Typography
+
+Keep typography clean and hierarchical:
+
+```css
+/* ❌ BAD - Too many font weights and sizes */
+h1 { font-size: 37px; font-weight: 800; }
+h2 { font-size: 29px; font-weight: 750; }
+
+/* ✅ GOOD - Clear hierarchy */
+h1 { font-size: 32px; font-weight: 600; line-height: 1.2; }
+h2 { font-size: 24px; font-weight: 500; line-height: 1.3; }
+body { font-size: 16px; font-weight: 400; line-height: 1.5; }
+```
+
+## Minimalist Components
+
+Remove clutter, focus on content:
+
+```html
+<!-- ❌ BAD - Over-decorated -->
+<button class="btn btn-primary btn-large btn-animated btn-gradient">
+  <span class="icon-wrapper">
+    <i class="icon"></i>
+  </span>
+  <span class="text-wrapper">Click Me</span>
+  <span class="arrow">→</span>
+</button>
+
+<!-- ✅ GOOD - Clean and simple -->
+<button class="btn">
+  Click Me
+</button>
+```
+
+```css
+/* Simple, material button */
+.btn {
+  padding: 12px 24px;
+  border: none;
+  border-radius: 6px;
+  background: var(--accent);
+  color: white;
+  font-weight: 500;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.btn:hover {
+  box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+  transform: translateY(-1px);
+}
+```
+
+## Layout
+
+Use clean, spacious layouts with breathing room:
+
+```css
+/* ❌ BAD - Cramped layout */
+.content {
+  max-width: 100%;
+  padding: 5px;
+}
+
+/* ✅ GOOD - Spacious material layout */
+.content {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px 24px;
+}
+
+.section {
+  margin-bottom: 48px;
+}
+```
+
+## Color Application
+
+Use color purposefully and sparingly:
+
+```css
+/* ❌ BAD - Rainbow explosion */
+.card { background: linear-gradient(45deg, red, orange, yellow, green); }
+
+/* ✅ GOOD - Minimal, purposeful color */
+.card {
+  background: var(--surface);
+  border-left: 3px solid var(--accent);
+}
+```
