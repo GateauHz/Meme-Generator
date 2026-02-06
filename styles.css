@@ -38,7 +38,7 @@ body {
   justify-content: center;
   padding: 12px 0;
   border-bottom: 1px solid var(--border);
-  background: rgba(11, 15, 20, 0.7);
+  background: rgba(106, 168, 255, 0.15);
   backdrop-filter: blur(10px);
 }
 
