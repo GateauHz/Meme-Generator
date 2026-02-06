@@ -30,16 +30,44 @@ const state = {
   },
 };
 
-document.addEventListener("DOMContentLoaded", () => {
-  state.canvas = /** @type {HTMLCanvasElement | null} */ (document.getElementById("memeCanvas"));
-  if (!state.canvas) return;
-  state.ctx = state.canvas.getContext("2d");
-  if (!state.ctx) return;
+// Initialize when DB is ready
+function initEditor() {
+  if (!window.db || !window.auth) {
+    console.log('Waiting for dependencies...');
+    setTimeout(initEditor, 100);
+    return;
+  }
 
-  wireControls();
-  syncUI();
-  render();
-});
+  // Initialize auth
+  window.auth.init();
+
+  // Set up editor
+  document.addEventListener("DOMContentLoaded", () => {
+    state.canvas = /** @type {HTMLCanvasElement | null} */ (document.getElementById("memeCanvas"));
+    if (!state.canvas) return;
+    state.ctx = state.canvas.getContext("2d");
+    if (!state.ctx) return;
+
+    wireControls();
+    syncUI();
+    render();
+  });
+
+  // If DOM already loaded, run immediately
+  if (document.readyState !== 'loading') {
+    state.canvas = /** @type {HTMLCanvasElement | null} */ (document.getElementById("memeCanvas"));
+    if (state.canvas) {
+      state.ctx = state.canvas.getContext("2d");
+      if (state.ctx) {
+        wireControls();
+        syncUI();
+        render();
+      }
+    }
+  }
+}
+
+initEditor();
 
 function wireControls() {
   const imageUpload = /** @type {HTMLInputElement} */ (document.getElementById("imageUpload"));
@@ -48,6 +76,7 @@ function wireControls() {
   const imageScaleOut = /** @type {HTMLOutputElement} */ (document.getElementById("imageScaleOut"));
   const addTextBtn = /** @type {HTMLButtonElement} */ (document.getElementById("addTextBtn"));
   const downloadBtn = /** @type {HTMLButtonElement} */ (document.getElementById("downloadBtn"));
+  const postBtn = /** @type {HTMLButtonElement} */ (document.getElementById("postBtn"));
 
   // Image upload
   imageUpload.addEventListener("change", async (e) => {
@@ -79,6 +108,18 @@ function wireControls() {
   downloadBtn.addEventListener("click", async () => {
     if (!state.canvas || !state.uploadedImage) return;
     await downloadCanvasPng(state.canvas, "meme.png");
+  });
+
+  postBtn.addEventListener("click", async () => {
+    if (!state.canvas || !state.uploadedImage) return;
+    
+    // Require authentication to post
+    if (!window.auth || !window.auth.isSignedIn()) {
+      window.auth.showAuthModal();
+      return;
+    }
+
+    await postMemeToGallery();
   });
 
   // Canvas interactions
@@ -151,10 +192,12 @@ function fileToDataUrl(file) {
 function syncUI() {
   const addTextBtn = /** @type {HTMLButtonElement} */ (document.getElementById("addTextBtn"));
   const downloadBtn = /** @type {HTMLButtonElement} */ (document.getElementById("downloadBtn"));
+  const postBtn = /** @type {HTMLButtonElement} */ (document.getElementById("postBtn"));
 
   const enabled = Boolean(state.uploadedImage);
   addTextBtn.disabled = !enabled;
   downloadBtn.disabled = !enabled;
+  if (postBtn) postBtn.disabled = !enabled;
 
   renderTextList();
   renderActiveBadge();
@@ -777,4 +820,48 @@ async function downloadCanvasPng(canvas, filename) {
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+}
+
+async function postMemeToGallery() {
+  if (!state.canvas) return;
+
+  const postBtn = /** @type {HTMLButtonElement} */ (document.getElementById("postBtn"));
+  const originalText = postBtn.textContent;
+  
+  try {
+    postBtn.disabled = true;
+    postBtn.textContent = "Posting...";
+
+    // Convert canvas to base64
+    const imageData = state.canvas.toDataURL("image/png");
+
+    // Save to InstantDB
+    const memeId = window.instantId();
+    await window.db.transact(
+      window.instantTx.memes[memeId].update({
+        imageData,
+        title: "",
+        createdBy: window.auth.user.id,
+        createdAt: Date.now(),
+        upvoteCount: 0,
+      })
+    );
+
+    // Show success message
+    const success = document.createElement("div");
+    success.className = "toast toast--success";
+    success.textContent = "Meme posted successfully!";
+    document.body.appendChild(success);
+
+    setTimeout(() => {
+      success.remove();
+      // Redirect to feed after 1 second
+      window.location.href = "index.html";
+    }, 1000);
+  } catch (err) {
+    console.error("Failed to post meme:", err);
+    alert("Failed to post meme. Please try again.");
+    postBtn.disabled = false;
+    postBtn.textContent = originalText;
+  }
 }

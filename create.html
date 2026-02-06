@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Create Meme</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <h1 class="topbar__title">
+        <a href="index.html" class="topbar__link">← Meme Generator</a>
+      </h1>
+      <button id="authBtn" class="btn btn--auth">Sign In</button>
+    </header>
+
+    <main class="layout">
+      <aside class="panel panel--left" aria-label="Upload">
+        <div class="panel__header">
+          <h2 class="panel__title">Upload Image</h2>
+          <div class="panel__subtitle">Choose a photo to start</div>
+        </div>
+        <div class="uploadSection">
+          <input
+            type="file"
+            id="imageUpload"
+            accept="image/*"
+            style="display: none;"
+          />
+          <label for="imageUpload" class="uploadBtn">
+            <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>
+            </svg>
+            <span>Choose Image</span>
+          </label>
+          <div id="uploadPreview" class="uploadPreview" style="display: none;">
+            <img id="previewImg" alt="Preview" />
+            <div class="uploadPreview__name" id="previewName"></div>
+            <button type="button" id="changeImageBtn" class="btn btn--small">Change Image</button>
+          </div>
+          <div id="imageControls" class="imageControls" style="display: none;">
+            <div class="controlGroup__row">
+              <label class="label" for="imageScale">Image Size</label>
+              <output id="imageScaleOut" class="output" for="imageScale">100%</output>
+            </div>
+            <input
+              id="imageScale"
+              class="range"
+              type="range"
+              min="10"
+              max="200"
+              value="100"
+              step="5"
+            />
+          </div>
+        </div>
+      </aside>
+
+      <section class="stage" aria-label="Canvas stage">
+        <div class="stage__inner">
+          <canvas id="memeCanvas" class="stage__canvas" width="800" height="450"></canvas>
+        </div>
+        <div class="stage__footer">
+          <button id="downloadBtn" class="btn" type="button" disabled>
+            Download PNG
+          </button>
+          <button id="postBtn" class="btn btn--primary" type="button" disabled>
+            Post to Gallery
+          </button>
+        </div>
+      </section>
+
+      <aside class="panel panel--right" aria-label="Text controls">
+        <div class="panel__header">
+          <h2 class="panel__title">Text</h2>
+          <div class="panel__subtitle">Tip: click text to select • drag to move</div>
+        </div>
+
+        <div class="controlGroup">
+          <div class="controlGroup__row">
+            <div class="label">Text boxes</div>
+            <div id="activeBadge" class="badge badge--muted">None selected</div>
+          </div>
+          <button id="addTextBtn" class="btn" type="button" disabled style="width: 100%; margin-bottom: 10px;">Add text</button>
+          <div id="textList" class="textList"></div>
+        </div>
+      </aside>
+    </main>
+
+    <script type="module">
+      // Import InstantDB from CDN
+      import { init, tx, id } from 'https://esm.sh/@instantdb/core@latest';
+      
+      // Initialize database
+      const APP_ID = 'b9d7fbd3-e464-471a-af83-e129fa3d3db0';
+      const db = init({ appId: APP_ID });
+      
+      // Make db available globally
+      window.db = db;
+      window.instantTx = tx;
+      window.instantId = id;
+      
+      // Import and run other scripts
+      import('./auth.js');
+      import('./editor.js');
+    </script>
+  </body>
+</html>
